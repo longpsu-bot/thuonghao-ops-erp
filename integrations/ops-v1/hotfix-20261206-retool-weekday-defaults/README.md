@@ -33,8 +33,11 @@ disposable local databases.
 1. Export OPS - Admin (in production) to Toolscript ZIP.
 2. Create a separate private draft copy of that app.
 3. Run `python build-preview.py BASELINE.zip PREVIEW.zip DRAFT_APP_ID`.
-4. Replace the **draft** app with the generated archive and test its Preview.
-5. Review the weekday screen and its saves before a separate live release.
+4. Replace the **draft** app with the generated archive. Verify load, weekday
+   selection, pending edits and discard in Preview. Its existing Thuong Hao
+   resource is live, so **Lưu** executes a live write.
+5. Verify writes in disposable PostgreSQL and review the weekday screen
+   before authorizing a live release.
 
 The builder refuses changed source files and refuses the production app ID
 as its target. Keep the original export as the rollback artifact. The draft
