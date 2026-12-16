@@ -39,6 +39,7 @@ import {
 import type { DishRecipeApi } from "../bridges/dishRecipe";
 import { BaseRecipeEditor } from "./BaseRecipeEditor";
 import { DishCatalogue, dishStatusLabel } from "./DishCatalogue";
+import { formatDate } from "./changeOrderModel";
 import { DishEditor } from "./DishEditor";
 import { EffectiveRecipeView } from "./EffectiveRecipeView";
 import { RecipeDirtyExitDialog, RecipeUtilityDialog } from "./RecipeDialogs";
@@ -339,14 +340,18 @@ export function DishRecipeWorkbench(
           compactSummary={
             open
               ? (c.dish?.dish_name ?? "Tạo món mới")
-              : `${c.visibleDishes.length} món · ${c.date}`
+              : c.loading || c.error
+                ? formatDate(c.date)
+                : `${c.visibleDishes.length} món · ${formatDate(c.date)}`
           }
         />
       )}
       {!open && catalogueToolbar}
       {!open && <Box px="md">{feedback}</Box>}
       <Flex
-        display={open ? "none" : "flex"}
+        display={
+          open ? "none" : { base: "flex", lg: props.embedded ? "flex" : "none" }
+        }
         px="md"
         py="xs"
         justify="space-between"

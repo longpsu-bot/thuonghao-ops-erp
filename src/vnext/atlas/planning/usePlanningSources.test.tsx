@@ -1313,9 +1313,35 @@ describe("Planning source safety", () => {
     expect(result.current.errors.length).toBeGreaterThan(0);
     act(() => result.current.editAttendance(0, "student_portions", "0"));
     expect(result.current.errors).toEqual([]);
-    act(() => result.current.pasteAttendance("Unknown\t2026-09-07\tx\t0"));
-    expect(result.current.errors.length).toBeGreaterThan(0);
+    const draft = result.current.attendanceRows;
+    const rejected = result.current.pasteAttendance(
+      "Unknown\t2026-09-07\tx\t0",
+    );
+    expect(rejected.kind).toBe("invalid");
+    if (rejected.kind === "invalid")
+      expect(rejected.errors.join(" ")).toMatch(/chưa nhận diện được trường/);
+    expect(result.current.attendanceRows).toBe(draft);
+    expect(result.current.errors).toEqual([]);
   });
+  it.each([
+    "TH001\t2026-09-07\t\t5",
+    "TH001\t2026-09-07\t2.1\t5",
+    "TH001\t2026-09-07\t2\t-1",
+    "TH001\t2026-09-14\t2\t5",
+    "TH001\t2026-09-07\t2\t5\textra",
+    "TH001\t2026-09-07\t2\t5\nUnknown\t2026-09-08\t1\t0",
+    "   ",
+  ])(
+    "keeps the entire week intact when pasted data is invalid (%s)",
+    async (text) => {
+      const { result } = await setup();
+      act(() => result.current.transition({ job: "attendance" }));
+      const draft = result.current.attendanceRows;
+      expect(result.current.pasteAttendance(text, true).kind).toBe("invalid");
+      expect(result.current.attendanceRows).toBe(draft);
+      expect(result.current.dirty).toBe(false);
+    },
+  );
   it("keeps untouched empty additions clean without a confirmation or Save", async () => {
     const { result, fixture } = await setup();
     const save = vi.spyOn(fixture.pantryApi, "saveCompleted");

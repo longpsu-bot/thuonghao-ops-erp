@@ -11,7 +11,7 @@ import {
 export interface AtlasTableViewportProps extends Omit<BoxProps, "children"> {
   label: string;
   children: ReactNode;
-  fillAvailableHeight?: boolean;
+  fillAvailableHeight?: boolean | "desktop";
 }
 
 export function AtlasTableViewport({
@@ -75,17 +75,25 @@ export function AtlasTableViewport({
     <Box
       position="relative"
       minW="var(--atlas-layout-zero, 0)"
-      flex={fillAvailableHeight ? "1" : undefined}
+      flex={
+        fillAvailableHeight === "desktop"
+          ? { lg: "1" }
+          : fillAvailableHeight
+            ? "1"
+            : undefined
+      }
       minH={
-        fillAvailableHeight
-          ? "var(--atlas-menu-min-table-height, 160px)"
-          : undefined
+        fillAvailableHeight === "desktop"
+          ? { lg: "var(--atlas-menu-min-table-height, 160px)" }
+          : fillAvailableHeight
+            ? "var(--atlas-menu-min-table-height, 160px)"
+            : undefined
       }
     >
       <Box
         ref={viewportRef}
         {...props}
-        maxH={fillAvailableHeight ? "full" : props.maxH}
+        maxH={fillAvailableHeight === true ? "full" : props.maxH}
         css={{ "& > table": { width: "100%" } }}
         role="region"
         aria-label={label}

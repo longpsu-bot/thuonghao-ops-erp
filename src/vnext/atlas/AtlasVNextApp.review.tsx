@@ -388,6 +388,15 @@ function Review() {
           await needFor(args[2]).needGenerationApi.getWorkbench(...args),
           args[2],
         );
+    }
+    // The populated review uses the same dated, balanced allocation as the
+    // range scenario. Keep dedicated blocked and stale scenarios independent.
+    if (
+      rangeReview ||
+      !scenario ||
+      scenario === "ux400" ||
+      scenario === "ux401"
+    ) {
       const datesIn = (start: string, end: string) => {
         const dates: string[] = [];
         for (
@@ -460,7 +469,7 @@ function Review() {
           purchase_orders: datesIn(payload.date_start, payload.date_end).map(
             (date, index) => {
               const order = reviewOrder(
-                index % 3 === 2 ? "po_draft" : "po_released",
+                !rangeReview || index % 3 === 2 ? "po_draft" : "po_released",
               );
               return {
                 ...order,
@@ -478,6 +487,7 @@ function Review() {
           ),
         });
       };
+      if (!rangeReview) return fixture;
       fixture.schoolDispatch.getWorkbench = async (request) => {
         const payload = request.payload as {
           date_start: string;

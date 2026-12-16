@@ -7,6 +7,22 @@ import is deferred. It changes frontend access only; the
 [Planning Inputs contract](rmvp-03a-planning-inputs.md), BR-037–039 and
 consequential Save remain authoritative.
 
+## Bulk paste and correction
+
+**Dán hàng loạt** accepts one school, service date, student count and teacher
+count per line, separated by tabs. Paste and XLSX share local school, calendar,
+week and count checks. Rejected paste keeps the text available for correction
+and leaves the entire working draft intact. When unsaved edits exist, **Giữ bản
+nháp** cancels replacement. **Thay bản nháp cả tuần** explicitly stages the
+validated rows for the whole week, including omissions outside the current
+filters. A changed candidate or a subsequent row edit requires fresh confirmation.
+The XLSX chooser remains unavailable during unsaved edits.
+
+An invalid inline count identifies its school, date and field. **Đến ô cần sửa**
+clears a school search that hides the row and focuses the invalid input. Correct
+the value before requesting review. Both import paths retain the existing
+backend Preview, checksum and explicit Save requirements.
+
 ## Operator flow
 
 1. Select the intended week and open Sĩ số. Download `Tải mẫu sĩ số XLSX`

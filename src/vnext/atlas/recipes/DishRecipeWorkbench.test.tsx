@@ -75,6 +75,9 @@ describe("Công thức operator workbench", () => {
     expect(screen.getByRole("button", { name: "Nhập từ Excel" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Tạo món mới" })).toBeEnabled();
     expect(screen.getByText("12 món")).toBeInTheDocument();
+    expect(screen.getByText("12 món · 12/09/2026")).toBeVisible();
+    expect(screen.getByRole("cell", { name: "Nháp" })).toBeVisible();
+    expect(screen.getByRole("cell", { name: "Ngừng dùng" })).toBeVisible();
 
     const disclosure = screen.getByRole("button", { name: "Bộ lọc" });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");

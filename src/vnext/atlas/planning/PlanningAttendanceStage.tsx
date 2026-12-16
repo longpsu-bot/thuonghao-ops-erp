@@ -1,48 +1,41 @@
-import {
-  Box,
-  Button,
-  Flex,
-  Input,
-  Table,
-  Text,
-  Textarea,
-} from "@chakra-ui/react";
-import { ClipboardText, FileArrowDown } from "@phosphor-icons/react";
-import { useState } from "react";
-import {
-  validCount,
-  type PlanningSourcesController,
-  type PlanningSourcesProps,
+import { Input, Table, Text, Button, Flex } from "@chakra-ui/react";
+import { useId, useState } from "react";
+import { countFields, countLabels, validCount } from "./attendanceDraft";
+import type {
+  PlanningSourcesController,
+  PlanningSourcesProps,
 } from "./usePlanningSources";
 import { AtlasTableViewport } from "../AtlasTableViewport";
-import { atlasWorkbarControlHeight } from "../AtlasWorkbar";
-import { AtlasXlsxPicker } from "../AtlasXlsxPicker";
+import { AttendanceToolbar } from "./AttendanceToolbar";
 export function PlanningAttendanceStage({
   c,
   visibleSchoolIds,
   onExportTemplate,
+  clearSearch,
+  fitDesktop,
 }: {
   c: PlanningSourcesController;
   visibleSchoolIds: string[];
+  clearSearch: () => void;
+  fitDesktop: boolean;
   onExportTemplate?: PlanningSourcesProps["onExportAttendanceTemplate"];
 }) {
-  const [pasteOpen, setPasteOpen] = useState(false),
-    [paste, setPaste] = useState("");
-  const [templatePending, setTemplatePending] = useState(false);
-  const [templateNotice, setTemplateNotice] = useState("");
-  const schoolOrder = new Map(
-    c.schools.map((school, index) => [school.school_id, index]),
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const prefix = useId();
+  const schools = new Map(
+    c.schools.map((school, order) => [
+      school.school_id,
+      { order, name: school.school_name },
+    ]),
   );
+  const visibleIds = new Set(visibleSchoolIds);
   const visible = c.attendanceRows
     .map((r, index) => ({ r, index }))
-    .filter(
-      ({ r }) =>
-        r.service_date === c.date && visibleSchoolIds.includes(r.school_id),
-    )
+    .filter(({ r }) => r.service_date === c.date && visibleIds.has(r.school_id))
     .sort(
       (a, b) =>
-        (schoolOrder.get(a.r.school_id) ?? Infinity) -
-        (schoolOrder.get(b.r.school_id) ?? Infinity),
+        (schools.get(a.r.school_id)?.order ?? Infinity) -
+        (schools.get(b.r.school_id)?.order ?? Infinity),
     );
   const valid = visible.every(
     ({ r }) => validCount(r.student_portions) && validCount(r.teacher_portions),
@@ -57,163 +50,67 @@ export function PlanningAttendanceStage({
     );
   return (
     <>
-      <Box
-        px="md"
-        py="sm"
-        borderBottomWidth="var(--atlas-layout-edge, 1px)"
-        borderColor="border.subtle"
-      >
-        <Text textStyle="label" color="fg.default">
-          {!visible.length ? (
-            "Không có sĩ số phù hợp bộ lọc trong ngày."
-          ) : valid ? (
-            <>
-              Học sinh{" "}
-              <Text as="span" textStyle="quantityInline">
-                {students}
-              </Text>
-              {" · "}Giáo viên{" "}
-              <Text as="span" textStyle="quantityInline">
-                {teachers}
-              </Text>
-              {" · "}Tổng{" "}
-              <Text as="span" textStyle="quantityInline">
-                {students + teachers}
-              </Text>
-            </>
-          ) : (
-            "Cần sửa số suất trước khi tính tổng."
-          )}
-        </Text>
-      </Box>
-      <Box
-        borderBottomWidth="var(--atlas-layout-edge, 1px)"
-        borderColor="border.subtle"
-        css={{ containerType: "inline-size" }}
-      >
-        <Box
-          p="md"
-          display="grid"
-          gridTemplateColumns="minmax(0, 1fr)"
-          gridTemplateAreas={'"upload" "help" "actions"'}
-          columnGap="md"
-          rowGap="xs"
-          alignItems="center"
-          maxW="full"
-          css={{
-            "@container (min-width: 881px)": {
-              gridTemplateColumns: "auto minmax(0, 1fr)",
-              gridTemplateAreas: '"upload actions" "help help"',
-            },
-          }}
-        >
-          <AtlasXlsxPicker
-            inputLabel="Nhập sĩ số XLSX"
-            variant="secondary"
-            size="sm"
-            h={atlasWorkbarControlHeight}
-            gridArea="upload"
-            justifySelf="start"
-            disabled={!c.canEdit || c.dirty || c.attendanceImporting}
-            aria-describedby="atlas-attendance-xlsx-help"
-            onFile={(file) => void c.importAttendanceWorkbook(file)}
+      {c.attendanceErrors.map(({ index, field, message }, issueIndex) => {
+        const id = `${prefix}-${index}-${field ?? issueIndex}`;
+        const row = c.attendanceRows[index]!;
+        return (
+          <Flex
+            key={id}
+            align="center"
+            px="md"
+            gap="sm"
+            wrap="wrap"
+            flexShrink="0"
           >
-            Nhập sĩ số XLSX
-          </AtlasXlsxPicker>
-          <Text
-            id="atlas-attendance-xlsx-help"
-            textStyle="helper"
-            color="fg.muted"
-            gridArea="help"
-          >
-            {c.attendanceImporting
-              ? "Đang đọc tệp…"
-              : c.dirty
-                ? "Lưu hoặc bỏ thay đổi trước khi nhập tệp khác."
-                : "Thay thế sĩ số cả tuần trong bản nháp; rà soát trước khi Lưu."}
-          </Text>
-          <Flex gap="sm" wrap="wrap" align="center" gridArea="actions">
-            <Button
-              size="sm"
-              h={atlasWorkbarControlHeight}
-              disabled={!c.data || !onExportTemplate || templatePending}
-              onClick={async () => {
-                setTemplatePending(true);
-                setTemplateNotice("");
-                try {
-                  await onExportTemplate!(c.week, c.data!.schools);
-                  setTemplateNotice(
-                    "Đã tải mẫu nhập. Sĩ số chỉ được ghi nhận sau khi rà soát và Lưu.",
-                  );
-                } catch {
-                  setTemplateNotice(
-                    "Không thể tải mẫu nhập sĩ số. Hãy thử lại.",
-                  );
-                } finally {
-                  setTemplatePending(false);
-                }
-              }}
+            <Text
+              role="alert"
+              id={id + "-error"}
+              textStyle="helper"
+              color="status.danger"
             >
-              <FileArrowDown aria-hidden="true" />
-              Tải mẫu sĩ số XLSX
-            </Button>
-            <Button
-              size="sm"
-              h={atlasWorkbarControlHeight}
-              disabled={!c.canEdit}
-              onClick={() => setPasteOpen(!pasteOpen)}
-            >
-              <ClipboardText aria-hidden="true" />
-              Dán hàng loạt
-            </Button>
-          </Flex>
-        </Box>
-        {templateNotice && (
-          <Text role="status" px="md" pb="sm" textStyle="helper">
-            {templateNotice}
-          </Text>
-        )}
-        {pasteOpen && (
-          <Box p="md" bg="bg.subtle">
-            <Text textStyle="helper">
-              Mỗi dòng: Trường · Ngày · Học sinh · Giáo viên (cách bằng Tab).{" "}
-              <Text
-                as="span"
-                display={{ base: "inline", lg: "block" }}
-                textStyle={{ base: "helper", lg: "label" }}
-              >
-                Thay thế dữ liệu cả tuần.
-              </Text>
+              {message}
             </Text>
-            <Textarea
-              aria-label="Dữ liệu dán"
-              value={paste}
-              onChange={(e) => setPaste(e.target.value)}
-              rows={3}
-            />
-            <Button
-              size="sm"
-              h={atlasWorkbarControlHeight}
-              disabled={!paste.trim() || !c.canEdit}
-              onClick={() => {
-                c.pasteAttendance(paste);
-                setPasteOpen(false);
-              }}
-            >
-              Dùng dữ liệu dán
-            </Button>
-          </Box>
-        )}
-      </Box>
+            {field &&
+              row.service_date === c.date &&
+              (!c.schoolIds.length || c.schoolIds.includes(row.school_id)) && (
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  aria-describedby={id + "-error"}
+                  onClick={() => {
+                    if (!visibleIds.has(row.school_id)) clearSearch();
+                    requestAnimationFrame(() =>
+                      document.getElementById(id)?.focus(),
+                    );
+                  }}
+                >
+                  Đến ô cần sửa
+                </Button>
+              )}
+          </Flex>
+        );
+      })}
+      <AttendanceToolbar
+        key={c.week}
+        c={c}
+        onExportTemplate={onExportTemplate}
+        totals={
+          !visible.length ? "empty" : valid ? { students, teachers } : "invalid"
+        }
+        pasteOpen={pasteOpen}
+        setPasteOpen={setPasteOpen}
+      />
       <AtlasTableViewport
+        fillAvailableHeight={fitDesktop ? "desktop" : false}
         label="Bảng sĩ số theo trường"
-        maxH={
-          pasteOpen
+        maxH={{
+          base: pasteOpen
             ? "var(--atlas-layout-planning-paste-table-height, max(140px, calc(100dvh - 640px)))"
             : c.locked
               ? "var(--atlas-layout-planning-recovery-table-height, max(160px, calc(100dvh - 570px)))"
-              : "var(--atlas-layout-planning-table-height, max(240px, calc(100dvh - 480px)))"
-        }
+              : "var(--atlas-layout-planning-table-height, max(240px, calc(100dvh - 480px)))",
+          lg: fitDesktop ? "full" : undefined,
+        }}
       >
         <Table.Root
           aria-label="Sĩ số theo trường"
@@ -229,6 +126,12 @@ export function PlanningAttendanceStage({
           size="sm"
           stickyHeader
           css={{
+            "@media(min-width:64rem)": {
+              "& tbody td": {
+                paddingBlock: "calc(var(--atlas-spacing-xs) / 2)",
+              },
+              "& thead th": { paddingBlock: "var(--atlas-spacing-xs)" },
+            },
             "@media(max-width:47.99rem)": {
               "& colgroup": { display: "none" },
               "& thead": {
@@ -301,46 +204,49 @@ export function PlanningAttendanceStage({
           <Table.Body>
             {visible.map(({ r, index }) => {
               const name =
-                c.data?.schools.find((s) => s.school_id === r.school_id)
-                  ?.school_name ?? "Trường chưa nhận diện";
+                schools.get(r.school_id)?.name ?? "Trường chưa nhận diện";
               return (
                 <Table.Row key={`${r.school_id}:${r.service_date}:${index}`}>
                   <Table.Cell data-attendance-field="school">{name}</Table.Cell>
-                  {(["student_portions", "teacher_portions"] as const).map(
-                    (field, i) => (
-                      <Table.Cell
-                        key={field}
-                        data-attendance-field={i === 0 ? "student" : "teacher"}
+                  {countFields.map((field, i) => (
+                    <Table.Cell
+                      key={field}
+                      data-attendance-field={i === 0 ? "student" : "teacher"}
+                    >
+                      <Text
+                        hideFrom="md"
+                        textStyle="helper"
+                        color="fg.muted"
+                        mb="xs"
                       >
-                        <Text
-                          hideFrom="md"
-                          textStyle="helper"
-                          color="fg.muted"
-                          mb="xs"
-                        >
-                          {i === 0 ? "Học sinh" : "Giáo viên"}
-                        </Text>
-                        <Input
-                          aria-label={`${i === 0 ? "Học sinh" : "Giáo viên"} ${name}`}
-                          inputMode="numeric"
-                          value={r[field]}
-                          aria-invalid={!validCount(r[field])}
-                          disabled={!c.canEdit}
-                          onChange={(e) =>
-                            c.editAttendance(index, field, e.target.value)
-                          }
-                          textAlign="right"
-                          minW="var(--atlas-layout-count-width, 76px)"
-                          maxW={{
-                            base: "full",
-                            md: "var(--atlas-layout-count-max-width, 140px)",
-                          }}
-                          display="block"
-                          ml="var(--atlas-layout-auto, auto)"
-                        />
-                      </Table.Cell>
-                    ),
-                  )}
+                        {countLabels[field]}
+                      </Text>
+                      <Input
+                        id={`${prefix}-${index}-${field}`}
+                        aria-label={`${countLabels[field]} ${name}`}
+                        aria-describedby={
+                          !validCount(r[field])
+                            ? `${prefix}-${index}-${field}-error`
+                            : undefined
+                        }
+                        inputMode="numeric"
+                        value={r[field]}
+                        aria-invalid={!validCount(r[field])}
+                        disabled={!c.canEdit}
+                        onChange={(e) =>
+                          c.editAttendance(index, field, e.target.value)
+                        }
+                        textAlign="right"
+                        minW="var(--atlas-layout-count-width, 76px)"
+                        maxW={{
+                          base: "full",
+                          md: "var(--atlas-layout-count-max-width, 140px)",
+                        }}
+                        display="block"
+                        ml="var(--atlas-layout-auto, auto)"
+                      />
+                    </Table.Cell>
+                  ))}
                   <Table.Cell data-attendance-field="total" textAlign="right">
                     <Text hideFrom="md" textStyle="helper" color="fg.muted">
                       Tổng
