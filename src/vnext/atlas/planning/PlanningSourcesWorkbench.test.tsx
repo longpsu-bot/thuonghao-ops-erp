@@ -1310,10 +1310,12 @@ describe("Planning sources Chakra workbench", () => {
       screen.getByRole("textbox", { name: "Học sinh Trường Nguyễn Du" }),
     ).toHaveValue("100");
     fireEvent.click(screen.getByRole("tab", { name: "Hàng đặt riêng" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Tiếp tục chỉnh sửa" }),
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Tiếp tục chỉnh sửa" }),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(paste).toBeVisible();
     expect(paste).toHaveValue(text);
     fireEvent.change(paste, {
       target: { value: text.replace("07/09/2026", "08/09/2026") },
