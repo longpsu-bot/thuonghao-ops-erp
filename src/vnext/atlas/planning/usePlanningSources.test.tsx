@@ -10,6 +10,7 @@ import {
   stale,
   safeImpact,
   menuPreview,
+  attendancePreview,
 } from "./planningReviewFixtures";
 afterEach(cleanup);
 function addValidPantryDraft(result: {
@@ -769,6 +770,9 @@ describe("Planning source safety", () => {
   });
   it("saves Attendance through v2 with exact preview rows and adopts readback", async () => {
     const { result, fixture } = await setup();
+    // Deliberately differ from the entered rows to verify backend authority.
+    fixture.api.previewAttendance = async () =>
+      success({ preview: attendancePreview() });
     const save = vi.spyOn(fixture.api, "saveCompletedAttendance");
     act(() => result.current.transition({ job: "attendance" }));
     act(() => result.current.editAttendance(0, "student_portions", "0"));
@@ -1097,24 +1101,73 @@ describe("Planning source safety", () => {
     expect(result.current.week).toBe("2026-09-14");
     expect(result.current.date).toBe("2026-09-14");
   });
-  it.each([
-    { job: "menu" },
-    { week: "2026-09-14" },
-    { date: "2026-09-08" },
-    { schoolIds: ["school-1"] },
-    { refresh: true },
-  ])("protects and discards attendance edits for %o", async (next) => {
-    const { result } = await setup();
+  it.each([{ job: "menu" }, { week: "2026-09-14" }, { refresh: true }])(
+    "protects and discards attendance edits for %o",
+    async (next) => {
+      const { result } = await setup();
+      act(() => result.current.transition({ job: "attendance" }));
+      act(() => result.current.editAttendance(0, "student_portions", "0"));
+      act(() => result.current.transition(next));
+      expect(result.current.pending).not.toBeNull();
+      act(() => result.current.cancelTransition());
+      expect(result.current.attendanceRows[0].student_portions).toBe("0");
+      expect(result.current.job).toBe("attendance");
+      act(() => result.current.transition(next));
+      act(() => result.current.discardTransition());
+      expect(result.current.dirty).toBe(false);
+    },
+  );
+  it("preserves the weekly paste across day and school filters, including zero and source references", async () => {
+    const { result, fixture } = await setup();
+    const preview = vi.spyOn(fixture.api, "previewAttendance");
     act(() => result.current.transition({ job: "attendance" }));
-    act(() => result.current.editAttendance(0, "student_portions", "0"));
-    act(() => result.current.transition(next));
-    expect(result.current.pending).not.toBeNull();
+    act(() =>
+      result.current.pasteAttendance(
+        "TH001\t2026-09-07\t0\t12\nTH001\t2026-09-08\t111\t12",
+      ),
+    );
+    const rows = result.current.attendanceRows;
+    act(() => result.current.transition({ date: "2026-09-08" }));
+    act(() => result.current.transition({ schoolIds: ["school-1"] }));
+    expect(result.current.date).toBe("2026-09-08");
+    expect(result.current.schoolIds).toEqual(["school-1"]);
+    expect(result.current.pending).toBeNull();
+    expect(result.current.attendanceRows).toBe(rows);
+    expect(result.current.dirty).toBe(true);
+    await act(() => result.current.previewChanges());
+    expect(preview.mock.calls[0][3]).toEqual([
+      expect.objectContaining({
+        student_portions: 0,
+        source_row_reference: "paste:row:1",
+      }),
+      expect.objectContaining({
+        student_portions: 111,
+        source_row_reference: "paste:row:2",
+      }),
+    ]);
+  });
+  it("guards unapplied text on exit, refresh and week change without staging it", async () => {
+    const { result } = await setup();
+    const exit = vi.fn();
+    act(() => result.current.transition({ job: "attendance" }));
+    act(() => result.current.setPasteText("TH001\t2026-09-07\t1"));
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.candidate).toBe(false);
+    act(() => result.current.requestExit(exit));
+    expect(exit).not.toHaveBeenCalled();
+    expect(result.current.pending?.exit).toBe(exit);
     act(() => result.current.cancelTransition());
-    expect(result.current.attendanceRows[0].student_portions).toBe("0");
-    expect(result.current.job).toBe("attendance");
-    act(() => result.current.transition(next));
+    act(() => result.current.transition({ date: "2026-09-08" }));
+    expect(result.current.pending).toBeNull();
+    act(() => result.current.transition({ week: "2026-09-14" }));
+    expect(result.current.pending?.week).toBe("2026-09-14");
+    act(() => result.current.cancelTransition());
+    expect(result.current.pasteText).toBe("TH001\t2026-09-07\t1");
+    act(() => result.current.transition({ refresh: true }));
+    expect(result.current.pending?.refresh).toBe(true);
     act(() => result.current.discardTransition());
-    expect(result.current.dirty).toBe(false);
+    expect(result.current.pasteText).toBe("");
+    await waitFor(() => expect(result.current.loading).toBe(false));
   });
   it("performs fetch, preview and canonical Save from one Google action", async () => {
     const { result, fixture } = await setup();
@@ -1325,6 +1378,9 @@ describe("Planning source safety", () => {
   });
   it.each([
     "TH001\t2026-09-07\t\t5",
+    "TH001\t2026-09-07\t1e3\t5",
+    "TH001\t2026-09-07\t2\t0x10",
+    "TH001\t2026-09-07\t1.0000000000000001\t5",
     "TH001\t2026-09-07\t2.1\t5",
     "TH001\t2026-09-07\t2\t-1",
     "TH001\t2026-09-14\t2\t5",

@@ -70,23 +70,27 @@ export function PlanningAttendanceStage({
             >
               {message}
             </Text>
-            {field &&
-              row.service_date === c.date &&
-              (!c.schoolIds.length || c.schoolIds.includes(row.school_id)) && (
-                <Button
-                  size="sm"
-                  variant="tertiary"
-                  aria-describedby={id + "-error"}
-                  onClick={() => {
-                    if (!visibleIds.has(row.school_id)) clearSearch();
-                    requestAnimationFrame(() =>
-                      document.getElementById(id)?.focus(),
-                    );
-                  }}
-                >
-                  Đến ô cần sửa
-                </Button>
-              )}
+            {field && (
+              <Button
+                size="sm"
+                variant="tertiary"
+                aria-describedby={id + "-error"}
+                onClick={() => {
+                  if (!visibleIds.has(row.school_id)) clearSearch();
+                  c.transition({
+                    date: row.service_date,
+                    schoolIds: c.schoolIds.includes(row.school_id)
+                      ? c.schoolIds
+                      : [],
+                  });
+                  requestAnimationFrame(() =>
+                    document.getElementById(id)?.focus(),
+                  );
+                }}
+              >
+                Đến ô cần sửa
+              </Button>
+            )}
           </Flex>
         );
       })}
@@ -127,6 +131,11 @@ export function PlanningAttendanceStage({
           stickyHeader
           css={{
             "@media(min-width:64rem)": {
+              ...(c.preview && {
+                "--atlas-attendance-table-width": "100%",
+                "--atlas-attendance-school-width": "auto",
+                "--atlas-attendance-total-width": "15%",
+              }),
               "& tbody td": {
                 paddingBlock: "calc(var(--atlas-spacing-xs) / 2)",
               },

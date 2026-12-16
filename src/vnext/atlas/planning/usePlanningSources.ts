@@ -183,6 +183,7 @@ export function usePlanningSources({
   );
   const [menuRows, setMenuRows] = useState<MenuLine[]>([]);
   const [attendanceRows, setAttendanceRows] = useState<AttendanceDraft[]>([]);
+  const [pasteText, setPasteText] = useState("");
   const [pantryRows, setPantryRows] = useState<PantryDraftRow[]>([]);
   const [modes, setModes] = useState<PantrySchoolDateMode[]>([]);
   const noAdditions = pantryRows.length === 0;
@@ -243,6 +244,7 @@ export function usePlanningSources({
     setImpact(null);
   };
   const resetPlanning = useCallback((p: PlanningInputsWorkbenchData | null) => {
+    setPasteText("");
     setMenuRows(activeMenuRows(p?.weekly_menu ?? null));
     setAttendanceRows(
       attendanceDraft(
@@ -382,7 +384,7 @@ export function usePlanningSources({
       setSchoolIds((ids) => normalizePlanningSchoolScope(ids, schools));
   }, [authority, loading, readError, schools]);
 
-  const dirty =
+  const draftChanged =
     weekly.dirty ||
     (job === "menu"
       ? menuCandidate
@@ -409,9 +411,12 @@ export function usePlanningSources({
                 [],
             ),
           ]));
+  const pendingPaste = job === "attendance" && !!pasteText.trim();
+  const dirty = draftChanged || pendingPaste;
   const candidate =
+    !pendingPaste &&
     (!weeklyRulesOpen || job !== "pantry") &&
-    (dirty ||
+    (draftChanged ||
       (job === "attendance" &&
         attendanceNeedsConfirmation(
           data?.attendance ?? null,
@@ -511,10 +516,9 @@ export function usePlanningSources({
       else applyTransition(next);
       return;
     }
-    // School/day are view filters over the same Pantry week, not replacement
-    // intent. Retain every authored row, source reference and exact quantity.
+    // Filtering a weekly draft preserves all authored rows and their sources.
     if (
-      job === "pantry" &&
+      (job === "pantry" || job === "attendance") &&
       !next.exit &&
       !next.week &&
       !next.job &&
@@ -570,9 +574,10 @@ export function usePlanningSources({
         );
     });
     if (problems.length) return { kind: "invalid", errors: problems } as const;
-    if (dirty && !replaceDraft)
+    if (draftChanged && !replaceDraft)
       return { kind: "confirm", count: rows.length } as const;
     markEdit();
+    setPasteText("");
     setAttendanceSource({ type: "BULK_PASTE", name: "Dán hàng loạt Atlas" });
     setAttendanceRows(rows);
     setOutcome(
@@ -598,10 +603,10 @@ export function usePlanningSources({
       const parsed = await parseAttendanceWorkbook(file, data.schools);
       if (!current()) return;
       const rows = attendanceDraft(parsed.rows);
-      const invalid = attendanceIssues(rows, data, week).length > 0;
-      if (parsed.errors.length || !parsed.rows.length || invalid) {
+      const issue = attendanceIssues(rows, data, week)[0];
+      if (parsed.errors.length || !parsed.rows.length || issue) {
         setOutcome(
-          `Không thể nhập: ${parsed.errors.join(" ") || "kiểm tra trường, ngày thuộc tuần đang chọn và số suất nguyên không âm; tệp phải có ít nhất một dòng dữ liệu."}`,
+          `Không thể nhập: ${parsed.errors.join(" ") || issue?.message || "Tệp phải có ít nhất một dòng dữ liệu."}`,
         );
         return;
       }
@@ -1214,6 +1219,9 @@ export function usePlanningSources({
       setPending(null);
     },
     editAttendance,
+    pasteText,
+    pendingPaste,
+    setPasteText,
     pasteAttendance,
     importAttendanceWorkbook,
     addPantryRow,

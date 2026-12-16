@@ -16,10 +16,22 @@ and leaves the entire working draft intact. When unsaved edits exist, **Giữ b�
 nháp** cancels replacement. **Thay bản nháp cả tuần** explicitly stages the
 validated rows for the whole week, including omissions outside the current
 filters. A changed candidate or a subsequent row edit requires fresh confirmation.
-The XLSX chooser remains unavailable during unsaved edits.
+The XLSX chooser remains unavailable during unsaved edits. Unapplied text also
+activates the exit guard. Apply or clear it before reviewing the weekly rows.
+Changing the visible day or School within the same week preserves both the
+text and the staged rows. Refresh, week change and closing the workspace tab
+still require confirmation before discarding either.
+
+Paste and XLSX reject repeated School/date pairs after resolving School codes,
+names and dates. Both source row numbers are shown. Text counts accept decimal
+digits only after trimming surrounding whitespace. Exponents and hexadecimal
+strings are invalid. A numeric workbook cell is checked as decoded by the reader.
+The weekly comparison counts **Thêm**, **Đổi** and **Bỏ** separately.
+Explicit zero remains a quantity. **Bỏ dòng** means the proposed week omits
+the previously saved School/date pair.
 
 An invalid inline count identifies its school, date and field. **Đến ô cần sửa**
-clears a school search that hides the row and focuses the invalid input. Correct
+reveals the matching day and School and focuses the invalid input. Correct
 the value before requesting review. Both import paths retain the existing
 backend Preview, checksum and explicit Save requirements.
 
@@ -61,6 +73,10 @@ Multi-day operator access already exists in the Confirmed Need date surface
 each day's draft/import identity. This task adds no range root, combined
 quantities, bulk commitment or duplicate range navigation. Existing daily Save,
 release and XLSX fingerprints remain unchanged.
+
+In Confirmed Need, **Đến dòng lỗi** reveals the first invalid quantity hidden
+by local filters and focuses the input. The draft stays intact. The operator
+must correct invalid quantities before opening Save review.
 
 ## Verification and remaining visual check
 

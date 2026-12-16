@@ -66,6 +66,7 @@ export function ConfirmedNeedWorkbench(props: ConfirmedNeedWorkbenchProps) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [utilitiesOpen, setUtilitiesOpen] = useState(false);
   const utilitiesId = useId();
+  const inputPrefix = useId();
   const [review, setReview] = useState<{
     context: string;
     lines: ConfirmedNeedLine[];
@@ -598,11 +599,43 @@ export function ConfirmedNeedWorkbench(props: ConfirmedNeedWorkbenchProps) {
                   Đang chỉnh sửa · chưa lưu
                 </Text>
               )}
-              {c.hiddenDirtyCount > 0 && (
-                <Text px="md" pb="xs" textStyle="helper" color="status.warning">
-                  Có {c.hiddenDirtyCount} thay đổi chưa lưu ngoài bộ lọc hiện
-                  tại.
-                </Text>
+              {c.hiddenQuantityErrors.length > 0 ? (
+                <Flex px="md" pb="xs" gap="sm" align="center" wrap="wrap">
+                  <Text role="alert" textStyle="helper" color="status.danger">
+                    Có {c.hiddenQuantityErrors.length} dòng sai số lượng đang bị
+                    ẩn. Sửa số lượng để lưu.
+                  </Text>
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    disabled={!c.editable}
+                    onClick={() => {
+                      const target = c.hiddenQuantityErrors[0]!;
+                      c.revealQuantityError();
+                      requestAnimationFrame(() =>
+                        document
+                          .getElementById(
+                            `${inputPrefix}-${target.confirmed_need_line_id}`,
+                          )
+                          ?.focus(),
+                      );
+                    }}
+                  >
+                    Đến dòng lỗi
+                  </Button>
+                </Flex>
+              ) : (
+                c.hiddenDirtyCount > 0 && (
+                  <Text
+                    px="md"
+                    pb="xs"
+                    textStyle="helper"
+                    color="status.warning"
+                  >
+                    Có {c.hiddenDirtyCount} thay đổi chưa lưu ngoài bộ lọc hiện
+                    tại.
+                  </Text>
+                )
               )}
               <ConfirmedNeedCorrectionPanel key={contextKey} c={c}>
                 {c.correctionRead && props.procurementApi && c.workbench && (
@@ -617,6 +650,7 @@ export function ConfirmedNeedWorkbench(props: ConfirmedNeedWorkbenchProps) {
                 )}
               </ConfirmedNeedCorrectionPanel>
               <ConfirmedNeedTable
+                inputPrefix={inputPrefix}
                 lines={c.visibleLines}
                 drafts={c.drafts}
                 errors={c.errors}

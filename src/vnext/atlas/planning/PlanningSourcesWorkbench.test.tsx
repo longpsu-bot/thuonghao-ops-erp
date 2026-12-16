@@ -1293,6 +1293,43 @@ describe("Planning sources Chakra workbench", () => {
       ),
     );
   });
+  it("rejects duplicate aliases, preserves the pasted text and distinguishes zero, omissions and additions", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("tab", { name: "Sĩ số" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Dán hàng loạt" }),
+    );
+    const paste = screen.getByRole("textbox", { name: "Dữ liệu dán" });
+    const apply = screen.getByRole("button", { name: "Dùng dữ liệu dán" });
+    const text =
+      "TH001\t2026-09-07\t0\t12\n\nTrường Nguyễn Du\t07/09/2026\t111\t12";
+    fireEvent.change(paste, { target: { value: text } });
+    fireEvent.click(apply);
+    expect(screen.getByText(/Dòng 1 và 3 trùng.*Nguyễn Du/)).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "Học sinh Trường Nguyễn Du" }),
+    ).toHaveValue("100");
+    fireEvent.click(screen.getByRole("tab", { name: "Hàng đặt riêng" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Tiếp tục chỉnh sửa" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(paste).toHaveValue(text);
+    fireEvent.change(paste, {
+      target: { value: text.replace("07/09/2026", "08/09/2026") },
+    });
+    fireEvent.click(apply);
+    fireEvent.click(screen.getByRole("button", { name: "Xem thay đổi" }));
+    expect(
+      await screen.findByText("Thêm 1 dòng · Đổi 1 dòng · Bỏ 32 dòng"),
+    ).toBeVisible();
+    const table = within(
+      screen.getByRole("table", { name: "So sánh thay đổi" }),
+    );
+    expect(table.getByText("HS 0 · GV 12")).toBeVisible();
+    expect(table.getByText("08/09/2026 · Thêm")).toBeVisible();
+    expect(table.getAllByText("Bỏ dòng")).toHaveLength(32);
+  });
   it("retains unsaved rows on invalid paste and requires explicit replacement on valid paste", async () => {
     await show();
     fireEvent.click(screen.getByRole("tab", { name: "Sĩ số" }));

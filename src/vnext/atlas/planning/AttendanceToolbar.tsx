@@ -21,7 +21,7 @@ export function AttendanceToolbar({
   pasteOpen: boolean;
   setPasteOpen: (open: boolean) => void;
 }) {
-  const [paste, setPaste] = useState("");
+  const paste = c.pasteText;
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [confirmation, setConfirmation] = useState<{
     draft: typeof c.attendanceRows;
@@ -40,7 +40,6 @@ export function AttendanceToolbar({
     } else if (result.kind === "confirm") {
       setConfirmation({ draft: c.attendanceRows, count: result.count });
     } else {
-      setPaste("");
       setProblems([]);
       setConfirmation(null);
       setPasteOpen(false);
@@ -130,9 +129,11 @@ export function AttendanceToolbar({
         >
           {c.attendanceImporting
             ? "Đang đọc tệp…"
-            : c.dirty
-              ? "Lưu hoặc bỏ thay đổi trước khi nhập tệp khác."
-              : "Thay thế sĩ số cả tuần trong bản nháp; rà soát trước khi Lưu."}
+            : c.pendingPaste
+              ? "Áp dụng hoặc xóa nội dung dán trước khi tiếp tục."
+              : c.dirty
+                ? "Lưu hoặc bỏ thay đổi trước khi nhập tệp khác."
+                : "Thay thế sĩ số cả tuần trong bản nháp; rà soát trước khi Lưu."}
         </Text>
         <Flex gap="sm" wrap="wrap" align="center" gridArea="actions">
           <Button
@@ -162,7 +163,7 @@ export function AttendanceToolbar({
             h={atlasWorkbarControlHeight}
             ref={trigger}
             aria-expanded={pasteOpen}
-            disabled={!c.canEdit || c.attendanceImporting}
+            disabled={!c.canEdit || c.attendanceImporting || !!c.preview}
             onClick={() => {
               setConfirmation(null);
               setPasteOpen(!pasteOpen);
@@ -197,11 +198,12 @@ export function AttendanceToolbar({
             aria-describedby={problems.length ? id + "-errors" : undefined}
             value={paste}
             onChange={(e) => {
-              setPaste(e.target.value);
+              c.setPasteText(e.target.value);
               setProblems([]);
               setConfirmation(null);
             }}
             rows={3}
+            disabled={!c.canEdit || c.attendanceImporting || !!c.preview}
           />
           {problems.length > 0 && (
             <Box

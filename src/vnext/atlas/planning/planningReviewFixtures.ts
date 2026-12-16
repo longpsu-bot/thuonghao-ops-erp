@@ -410,7 +410,18 @@ export function createPlanningReviewFixture() {
           ],
         }),
       previewMenu: async () => success({ preview: menuPreview() }),
-      previewAttendance: async () => success({ preview: attendancePreview() }),
+      previewAttendance: async (
+        ...[, , week, rows]: Parameters<PlanningInputsApi["previewAttendance"]>
+      ) =>
+        success({
+          preview: {
+            ...attendancePreview(),
+            week_start: week,
+            source_row_count: rows.length,
+            row_count: rows.length,
+            canonical_rows: rows as unknown as AttendanceLine[],
+          },
+        }),
       getCorrectionImpact: async () => success({ impact: safeImpact }),
       prepareCorrection: async () => success({}),
       saveCompletedMenu: async (

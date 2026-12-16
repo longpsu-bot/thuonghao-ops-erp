@@ -39,9 +39,11 @@ export function attendanceIssues(
     data.schools.map((s) => [s.school_id, s.school_name]),
   );
   const issues: Issue[] = [];
+  const firstLines = new Map<string, number>();
   rows.forEach((row, index) => {
-    const line =
-      row.source_row_reference?.match(/^paste:row:(\d+)$/)?.[1] ?? index + 1;
+    const line = Number(
+      row.source_row_reference?.match(/:row:(\d+)$/)?.[1] ?? index + 1,
+    );
     const name = schools.get(row.school_id);
     if (!name)
       issues.push({
@@ -60,6 +62,15 @@ export function attendanceIssues(
         index,
         message: `Dòng ${line}: ngày phục vụ phải thuộc tuần đang chọn.`,
       });
+    } else if (name) {
+      const key = `${row.school_id}:${date}`;
+      const first = firstLines.get(key);
+      if (first !== undefined)
+        issues.push({
+          index,
+          message: `Dòng ${first} và ${line} trùng sĩ số của ${name} ngày ${viDate(date)}. Chỉ giữ một dòng.`,
+        });
+      else firstLines.set(key, line);
     }
     for (const field of countFields) {
       if (!validCount(row[field]))
