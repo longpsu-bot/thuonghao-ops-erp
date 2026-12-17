@@ -116,6 +116,30 @@ describe("approved master snapshot contract", () => {
         /UNSUPPORTED_UNIT/,
       );
   });
+  it("maps Ly to the existing Cốc unit for ingredients and both recipe lines", () => {
+    const s = source();
+    s.ingredients[0].purchase_unit = "Ly";
+    s.ingredients[1].purchase_unit = "Cốc";
+    for (const line of s.bill_of_materials) {
+      line.purchase_unit = "Ly";
+      line.usable_quantity = "100.000000";
+    }
+    const snapshot = normalized(s);
+    expect(snapshot.records.ingredients[0].purchase_unit_legacy_id).toBe("Cốc");
+    expect(snapshot.records.recipe_lines).toHaveLength(2);
+    for (const line of snapshot.records.recipe_lines) {
+      expect(line.unit_legacy_id).toBe("Cốc");
+      expect(line.quantity_per_basis).toBe("100");
+    }
+    expect(snapshot.records.units.map((unit) => unit.legacy_id).sort()).toEqual(
+      ["Cốc", "Hũ"],
+    );
+    expect(snapshot.unit_alias_evidence).toContainEqual({
+      source_label: "Ly",
+      canonical_label: "Cốc",
+    });
+    expect(() => canonicalizeUnitSourceLabel("ly")).toThrow(/UNSUPPORTED_UNIT/);
+  });
   it("keeps Túi as a distinct controlled COUNT Unit shared by Ingredient and source BoM", () => {
     const s = source();
     s.ingredients[0] = {

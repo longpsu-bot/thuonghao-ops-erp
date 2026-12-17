@@ -7,6 +7,7 @@ const UNIT_ALIASES = new Map([
   ["kg", "kg"],
   ["Hủ", "Hũ"],
   ["Hũ", "Hũ"],
+  ["Ly", "Cốc"],
 ]);
 const COUNT_UNITS = new Set([
   "Bịch",
