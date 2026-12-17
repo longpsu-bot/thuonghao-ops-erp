@@ -1303,6 +1303,21 @@ describe("Confirmed Need Chakra operator surface", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tiếp tục chỉnh sửa" }));
     expect(await quantity()).toHaveValue("12,5");
   });
+  it("reveals the hidden quantity blocking Save and focuses it without losing the draft", async () => {
+    show();
+    fireEvent.change(await quantity(), { target: { value: "10,11" } });
+    const search = screen.getByRole("textbox", { name: "Tìm kiếm" });
+    fireEvent.change(search, { target: { value: "thit" } });
+    expect(screen.getByText(/1 dòng sai số lượng đang bị ẩn/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Đến dòng lỗi" }));
+    const field = await quantity();
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveValue("10,11");
+    expect(search).toHaveValue("");
+    fireEvent.change(field, { target: { value: "12,5" } });
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeEnabled();
+  });
   it("shows hidden changes while search stays local", async () => {
     show();
     fireEvent.change(await quantity(), { target: { value: "12,5" } });

@@ -83,9 +83,23 @@ export function PlanningSourceReview({
             context: viDate(r.service_date),
             before: `HS ${r.previous_student_portions ?? "—"} · GV ${r.previous_teacher_portions ?? "—"}`,
             after: `HS ${r.proposed_student_portions ?? "—"} · GV ${r.proposed_teacher_portions ?? "—"}`,
-            action: "Đổi",
+            action:
+              r.previous_student_portions === null
+                ? "Thêm"
+                : r.proposed_student_portions === null
+                  ? "Bỏ"
+                  : "Đổi",
           }))
         : planningPantryReviewRows(c);
+  const attendanceSummary =
+    c.job === "attendance"
+      ? ["Thêm", "Đổi", "Bỏ"]
+          .flatMap((action) => {
+            const count = changes.filter((row) => row.action === action).length;
+            return count ? [`${action} ${count} dòng`] : [];
+          })
+          .join(" · ")
+      : "";
   const schoolRank = new Map(c.schools.map((s, i) => [s.school_id, i]));
   changes.sort(
     (a, b) =>
@@ -137,6 +151,11 @@ export function PlanningSourceReview({
           <Text textStyle="helper" color="fg.muted">
             {changes.length} thay đổi · toàn tuần
           </Text>
+          {attendanceSummary && (
+            <Text textStyle="label" color="fg.default">
+              {attendanceSummary}
+            </Text>
+          )}
         </Box>
         <Button
           variant="tertiary"
@@ -174,13 +193,22 @@ export function PlanningSourceReview({
                 <Table.Row key={i}>
                   <Table.Cell>
                     {r.school}
-                    <Text textStyle="helper" color="fg.muted">
+                    <Text
+                      textStyle="helper"
+                      color={
+                        c.job === "attendance" && r.action === "Bỏ"
+                          ? "status.danger"
+                          : "fg.muted"
+                      }
+                    >
                       {r.context} · {r.action}
                     </Text>
                   </Table.Cell>
                   <Table.Cell color="fg.muted">{r.before}</Table.Cell>
                   <Table.Cell fontWeight="semibold" color="fg.primary">
-                    {r.after}
+                    {c.job === "attendance" && r.action === "Bỏ"
+                      ? "Bỏ dòng"
+                      : r.after}
                   </Table.Cell>
                 </Table.Row>
               ))}

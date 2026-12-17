@@ -32,6 +32,36 @@ During **Hàng đặt riêng** review, **Lưu** is the primary action and the vi
 
 In **Hàng đặt riêng**, use **Thêm dòng** as the primary action while entering an incomplete draft. As soon as review is available, **Xem thay đổi** becomes primary and adding another line remains available. Both exits from the Planning source review read **Quay lại chỉnh sửa** and return staff to their draft. In **Xác nhận nhu cầu**, the shopping-list notice explains saving changes and discarding them by reloading in separate sentences. See the [before/after comparisons](../testing/artifacts/atlas-edit-review-20261118/README.md).
 
+### Desktop workbench review — 16 December 2026
+
+The desktop launcher shows **Chức năng** next to its icon. Compact task headers
+retain scope. The attendance toolbar groups totals with file and paste actions.
+The table fills the space left after filters, validation and the review action.
+The recipe catalogue uses a single desktop count, day/month/year dates and
+the neutral and warning variants for inactive and draft dishes. Active dishes
+retain plain text.
+
+Chromium, local `atlas-vnext-review.html?scenario=ux401`, 33 attendance rows
+for 7 September. At 1366 × 768 the first row moved from y=446 to y=349.
+Complete rows increased from [four before](../testing/artifacts/atlas-desktop-20261216/attendance.png)
+to [eight after](../testing/artifacts/atlas-desktop-20261216/final-attendance.png),
+or [seven with unsaved edits](../testing/artifacts/atlas-desktop-20261216/final-edit.png).
+With edits, the table showed seven rows at 1024 × 768, ten at 1440 × 900 and
+fourteen at 1920 × 1080. The full week remained visible at 1024px.
+
+Keyboard checks covered launcher search without accents, arrow navigation,
+Tab into the active panel and cancelling a guarded Delete. A [rejected paste](../testing/artifacts/atlas-desktop-20261216/final-reject.png)
+preserved the edited count and 33 rows. Cancelling replacement retained the draft.
+Confirming a valid one-row replacement retained an explicit zero. A filtered
+error returned [focus to the invalid count](../testing/artifacts/atlas-desktop-20261216/final-focus.png).
+See the [recipe catalogue](../testing/artifacts/atlas-desktop-20261216/final-recipe.png).
+
+The populated fixture uses the requested dates for allocation and orders and
+consistent preparation evidence for a balanced split. This is local evidence
+only. The 390px check covered the existing narrow layout. Mobile navigation and
+weekly menu scrolling remain deferred. No API, privilege, schema, persistence
+or calculation change. Roll back by reverting the frontend change.
+
 ### Quantity entry and table headers — 20 November 2026
 
 When a planner clicks or tabs into an editable table cell, its full text is selected. A second click places the caret. Saved quantities open with a decimal point for keypad entry, so typing `12.5` replaces the existing value. Confirmed Need, Recipe and Allocation still accept a typed comma. The saved baseline and displayed difference use Vietnamese decimal formatting.

@@ -1,7 +1,7 @@
 import { atlasVisuallyHidden } from "../AtlasTaskTabs";
-import { Icon, Box, Button, Table, Text } from "@chakra-ui/react";
+import { Badge, Icon, Box, Button, Table, Text } from "@chakra-ui/react";
 import { LockSimple } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DishRecipeController } from "./useDishRecipeWorkbench";
 export const dishStatusLabel = {
   ACTIVE: "Đang dùng",
@@ -9,33 +9,28 @@ export const dishStatusLabel = {
   DRAFT: "Nháp",
 };
 export type DishBaseRecipeState = "LOCKED" | "EDITABLE" | "MISSING";
-export function dishBaseRecipeState(
-  c: DishRecipeController,
-  dishId: string,
-): DishBaseRecipeState {
+function indexRecipeStates(catalog: DishRecipeController["catalog"]) {
   const latestByRecipe = new Map<
     string,
-    (typeof c.catalog.recipe_versions)[number]
+    (typeof catalog.recipe_versions)[number]
   >();
-  for (const version of c.catalog.recipe_versions) {
+  for (const version of catalog.recipe_versions) {
     const current = latestByRecipe.get(version.recipe_id);
     if (!current || version.version_number > current.version_number)
       latestByRecipe.set(version.recipe_id, version);
   }
-  const recipeIds = c.catalog.recipes
-    .filter(
-      (recipe) =>
-        recipe.dish_id === dishId && recipe.recipe_status === "ACTIVE",
+  const states = new Map<string, DishBaseRecipeState>();
+  for (const recipe of catalog.recipes) {
+    if (
+      recipe.recipe_status !== "ACTIVE" ||
+      states.get(recipe.dish_id) === "LOCKED"
     )
-    .map((recipe) => recipe.recipe_id);
-  if (
-    recipeIds.some(
-      (recipeId) =>
-        latestByRecipe.get(recipeId)?.recipe_version_status === "LOCKED",
-    )
-  )
-    return "LOCKED";
-  return recipeIds.length ? "EDITABLE" : "MISSING";
+      continue;
+    const locked =
+      latestByRecipe.get(recipe.recipe_id)?.recipe_version_status === "LOCKED";
+    states.set(recipe.dish_id, locked ? "LOCKED" : "EDITABLE");
+  }
+  return states;
 }
 export function DishCatalogue({
   c,
@@ -49,6 +44,7 @@ export function DishCatalogue({
   onSelect: (id: string, button: HTMLButtonElement) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const recipeStates = useMemo(() => indexRecipeStates(c.catalog), [c.catalog]);
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => setExpanded(false), [c.context?.dishId, compact]);
   useEffect(() => {
@@ -134,9 +130,7 @@ export function DishCatalogue({
             {c.visibleDishes.map((dish) => {
               const selected = dish.dish_id === c.context?.dishId;
               const action =
-                dishBaseRecipeState(c, dish.dish_id) === "LOCKED"
-                  ? "Xem"
-                  : "Sửa";
+                recipeStates.get(dish.dish_id) === "LOCKED" ? "Xem" : "Sửa";
               return (
                 <Box
                   as="li"
@@ -254,7 +248,8 @@ export function DishCatalogue({
             </Table.Header>
             <Table.Body>
               {c.visibleDishes.map((dish) => {
-                const baseRecipeState = dishBaseRecipeState(c, dish.dish_id);
+                const baseRecipeState =
+                  recipeStates.get(dish.dish_id) ?? "MISSING";
                 const actionLabel =
                   baseRecipeState === "LOCKED"
                     ? "Xem công thức"
@@ -292,7 +287,19 @@ export function DishCatalogue({
                           {dish.dish_type_name ?? "Chưa phân loại"}
                         </Table.Cell>
                         <Table.Cell>
-                          {dishStatusLabel[dish.dish_status]}
+                          {dish.dish_status === "ACTIVE" ? (
+                            dishStatusLabel.ACTIVE
+                          ) : (
+                            <Badge
+                              variant={
+                                dish.dish_status === "DRAFT"
+                                  ? "warning"
+                                  : "neutral"
+                              }
+                            >
+                              {dishStatusLabel[dish.dish_status]}
+                            </Badge>
+                          )}
                         </Table.Cell>
                       </>
                     )}

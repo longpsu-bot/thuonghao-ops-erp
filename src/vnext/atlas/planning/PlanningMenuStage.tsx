@@ -14,7 +14,7 @@ import {
   WarningCircle,
   Warning,
 } from "@phosphor-icons/react";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import type { PlanningSourcesController } from "./usePlanningSources";
 import { AtlasTableViewport } from "../AtlasTableViewport";
 import { AtlasSortableColumnHeader } from "../AtlasSortableColumnHeader";
@@ -31,6 +31,45 @@ import {
   useAtlasWorkbenchActive,
 } from "../AtlasVNextProvider";
 import { viDate, planningIssueMessage } from "../bridges/planning";
+
+type MenuIssue = PlanningSourcesController["menuSyncIssues"][number];
+const cellKey = (school: string, date: string, slot: string) =>
+  `${school}|${date}|${slot}`;
+
+function indexMenu(
+  lines: PlanningSourcesController["menuRows"],
+  issues: MenuIssue[],
+) {
+  const sourceDates = new Set<string>();
+  const linesByCell = new Map<string, typeof lines>();
+  const issuesByCell = new Map<
+    string,
+    Map<MenuIssue["source_row_reference"], MenuIssue>
+  >();
+  for (const line of lines) {
+    sourceDates.add(`${line.school_id}|${line.service_date}`);
+    const key = cellKey(line.school_id, line.service_date, line.menu_slot_code);
+    const bucket = linesByCell.get(key) ?? [];
+    bucket.push(line);
+    linesByCell.set(key, bucket);
+  }
+  for (const issue of issues) {
+    if (!issue.school_id || !issue.service_date) continue;
+    sourceDates.add(`${issue.school_id}|${issue.service_date}`);
+    if (!issue.menu_slot_code) continue;
+    const key = cellKey(
+      issue.school_id,
+      issue.service_date,
+      issue.menu_slot_code,
+    );
+    const bucket =
+      issuesByCell.get(key) ??
+      new Map<MenuIssue["source_row_reference"], MenuIssue>();
+    bucket.set(issue.source_row_reference, issue);
+    issuesByCell.set(key, bucket);
+  }
+  return { sourceDates, linesByCell, issuesByCell };
+}
 export function PlanningMenuStage({
   c,
   days,
@@ -58,14 +97,18 @@ export function PlanningMenuStage({
       .filter((t) => t.dish_type_status === "ACTIVE")
       .sort((a, b) => a.display_order - b.display_order) ?? [];
   const correctionDates = c.impact?.date_impacts ?? [];
-  const sourceDates = new Set(
-    [...c.menuRows, ...c.menuSyncIssues].map(
-      (row) => `${row.school_id}|${row.service_date}`,
-    ),
+  const { sourceDates, linesByCell, issuesByCell } = useMemo(
+    () => indexMenu(c.menuRows, c.menuSyncIssues),
+    [c.menuRows, c.menuSyncIssues],
   );
+  const dishes = useMemo(
+    () => new Map(c.data?.dishes.map((dish) => [dish.dish_id, dish])),
+    [c.data?.dishes],
+  );
+  const visibleIds = new Set(visibleSchoolIds);
   const rows = sortAtlasRows(
     c.schools
-      .filter((school) => visibleSchoolIds.includes(school.school_id))
+      .filter((school) => visibleIds.has(school.school_id))
       .flatMap((school) =>
         days
           .filter((date) => sourceDates.has(`${school.school_id}|${date}`))
@@ -432,23 +475,10 @@ export function PlanningMenuStage({
                 </Table.Cell>
                 <Table.Cell>{viDate(date)}</Table.Cell>
                 {types.map((t) => {
-                  const lines = c.menuRows.filter(
-                    (r) =>
-                      r.school_id === s.school_id &&
-                      r.service_date === date &&
-                      r.menu_slot_code === t.dish_type_code,
-                  );
+                  const key = cellKey(s.school_id, date, t.dish_type_code);
+                  const lines = linesByCell.get(key) ?? [];
                   const issues = Array.from(
-                    new Map(
-                      c.menuSyncIssues
-                        .filter(
-                          (issue) =>
-                            issue.school_id === s.school_id &&
-                            issue.service_date === date &&
-                            issue.menu_slot_code === t.dish_type_code,
-                        )
-                        .map((issue) => [issue.source_row_reference, issue]),
-                    ).values(),
+                    issuesByCell.get(key)?.values() ?? [],
                   );
                   return (
                     <Table.Cell
@@ -458,9 +488,7 @@ export function PlanningMenuStage({
                     >
                       {!lines.length && !issues.length && "—"}
                       {lines.map((line, index) => {
-                        const dish = c.data?.dishes.find(
-                          (d) => d.dish_id === line.dish_id,
-                        );
+                        const dish = dishes.get(line.dish_id);
                         return dish || !issues.length ? (
                           <Text
                             key={`${line.source_row_reference}:${index}`}

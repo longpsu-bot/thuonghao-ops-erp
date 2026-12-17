@@ -179,6 +179,7 @@ export function useConfirmedNeedWorkbench({
     schools,
     visibleLines,
     hiddenDirtyCount,
+    hiddenQuantityErrors,
   } = useConfirmedNeedDraft(
     workbench,
     schoolIds,
@@ -1066,6 +1067,15 @@ export function useConfirmedNeedWorkbench({
     visibleLines,
     changedLines,
     hiddenDirtyCount,
+    hiddenQuantityErrors,
+    revealQuantityError: () => {
+      const line = hiddenQuantityErrors[0];
+      if (!line) return;
+      setSearch("");
+      setFilter("all");
+      if (schoolIds.length && !schoolIds.includes(line.school.id))
+        setSchoolIds([]);
+    },
     dirty,
     saveReason,
     setSaveReason,

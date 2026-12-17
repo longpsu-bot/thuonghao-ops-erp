@@ -37,7 +37,7 @@ it("uses stable IDs, selects via the launcher, and restores trigger focus", asyn
   );
   const trigger = screen.getByRole("button", { name: "Chức năng" });
   expect(trigger).toHaveAttribute("title", "Chức năng");
-  expect(trigger.textContent).toBe("");
+  expect(trigger.textContent).toBe("Chức năng");
   expect(screen.getByRole("banner").firstElementChild).toBe(trigger);
   fireEvent.click(trigger);
   const launcher = screen.getByRole("dialog", { name: "Chức năng" });
@@ -171,6 +171,9 @@ it("keeps all twelve test destinations reachable on desktop and in the narrow se
     }),
   );
   const selector = screen.getByRole("dialog", { name: "Màn hình đang mở" });
+  expect(screen.getByRole("button", { name: "Chức năng" }).textContent).toBe(
+    "",
+  );
   for (const item of capacityDestinations) {
     expect(
       within(selector).getByRole("button", { name: item.label }),

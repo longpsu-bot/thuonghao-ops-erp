@@ -6,6 +6,11 @@ import {
 } from "../AtlasModuleExit";
 import { compareCanonicalSchools } from "../canonicalSchoolOrder";
 import { useWeeklyPantryRules } from "./useWeeklyPantryRules";
+import {
+  attendanceDraft,
+  attendanceIssues,
+  type AttendanceDraft,
+} from "./attendanceDraft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   activeMenuRows,
@@ -117,22 +122,6 @@ export type PlanningSourcesProps = AtlasModuleExitProps & {
   ) => Promise<void>;
   ownerJob?: PlanningJob;
 };
-export type AttendanceDraft = Omit<
-  AttendanceLine,
-  "student_portions" | "teacher_portions"
-> & { student_portions: string; teacher_portions: string };
-const attendanceDraft = (rows: AttendanceLine[]): AttendanceDraft[] =>
-  rows.map((r) => ({
-    ...r,
-    student_portions: Number.isFinite(r.student_portions)
-      ? String(r.student_portions)
-      : "",
-    teacher_portions: Number.isFinite(r.teacher_portions)
-      ? String(r.teacher_portions)
-      : "",
-  }));
-export const validCount = (s: string) =>
-  /^\d+$/.test(s) && Number.isSafeInteger(Number(s));
 const normalizeWeek = (s: string) => mondayOf(new Date(`${s}T12:00:00`));
 const jsonRows = (rows: object[]) => rows as unknown as JsonValue[];
 const networkFailure: AtlasRpcResult = {
@@ -194,6 +183,7 @@ export function usePlanningSources({
   );
   const [menuRows, setMenuRows] = useState<MenuLine[]>([]);
   const [attendanceRows, setAttendanceRows] = useState<AttendanceDraft[]>([]);
+  const [pasteText, setPasteText] = useState("");
   const [pantryRows, setPantryRows] = useState<PantryDraftRow[]>([]);
   const [modes, setModes] = useState<PantrySchoolDateMode[]>([]);
   const noAdditions = pantryRows.length === 0;
@@ -254,6 +244,7 @@ export function usePlanningSources({
     setImpact(null);
   };
   const resetPlanning = useCallback((p: PlanningInputsWorkbenchData | null) => {
+    setPasteText("");
     setMenuRows(activeMenuRows(p?.weekly_menu ?? null));
     setAttendanceRows(
       attendanceDraft(
@@ -393,7 +384,7 @@ export function usePlanningSources({
       setSchoolIds((ids) => normalizePlanningSchoolScope(ids, schools));
   }, [authority, loading, readError, schools]);
 
-  const dirty =
+  const draftChanged =
     weekly.dirty ||
     (job === "menu"
       ? menuCandidate
@@ -420,9 +411,12 @@ export function usePlanningSources({
                 [],
             ),
           ]));
+  const pendingPaste = job === "attendance" && !!pasteText.trim();
+  const dirty = draftChanged || pendingPaste;
   const candidate =
+    !pendingPaste &&
     (!weeklyRulesOpen || job !== "pantry") &&
-    (dirty ||
+    (draftChanged ||
       (job === "attendance" &&
         attendanceNeedsConfirmation(
           data?.attendance ?? null,
@@ -435,25 +429,15 @@ export function usePlanningSources({
     ingredient: !r.ingredient_id ? "Chọn nguyên liệu." : "",
     quantity: !r.requested_quantity.trim() ? "Nhập số lượng." : "",
   }));
+  const attendanceErrors =
+    job === "attendance" && data
+      ? attendanceIssues(attendanceRows, data, week)
+      : [];
   const errors =
     job === "menu"
       ? importErrors
       : job === "attendance"
-        ? attendanceRows.flatMap((r, i) => [
-            ...(!validCount(r.student_portions) ||
-            !validCount(r.teacher_portions)
-              ? [
-                  `Dòng ${i + 1}: nhập số nguyên không âm cho học sinh và giáo viên.`,
-                ]
-              : []),
-            ...(!data?.schools.some((s) => s.school_id === r.school_id)
-              ? [`Dòng ${i + 1}: chưa nhận diện được trường.`]
-              : []),
-            ...(r.service_date < week ||
-            r.service_date > (data?.week_end ?? week)
-              ? [`Dòng ${i + 1}: ngày phục vụ phải thuộc tuần đang chọn.`]
-              : []),
-          ])
+        ? attendanceErrors.map((issue) => issue.message)
         : pantryRowErrors.flatMap((row, i) =>
             Object.values(row)
               .filter(Boolean)
@@ -532,10 +516,9 @@ export function usePlanningSources({
       else applyTransition(next);
       return;
     }
-    // School/day are view filters over the same Pantry week, not replacement
-    // intent. Retain every authored row, source reference and exact quantity.
+    // Filtering a weekly draft preserves all authored rows and their sources.
     if (
-      job === "pantry" &&
+      (job === "pantry" || job === "attendance") &&
       !next.exit &&
       !next.week &&
       !next.job &&
@@ -573,13 +556,34 @@ export function usePlanningSources({
       rows.map((r, i) => (i === index ? { ...r, [field]: value } : r)),
     );
   };
-  const pasteAttendance = (value: string) => {
-    if (!canEdit || !data) return;
-    markEdit();
-    setAttendanceSource({ type: "BULK_PASTE", name: "Dán hàng loạt Atlas" });
-    setAttendanceRows(
-      attendanceDraft(parseAttendancePaste(value, data.schools)),
+  const pasteAttendance = (value: string, replaceDraft = false) => {
+    if (!canEdit || !data || job !== "attendance" || attendanceImporting)
+      return {
+        kind: "invalid",
+        errors: ["Chưa thể dán sĩ số. Hãy thử lại."],
+      } as const;
+    const rows = attendanceDraft(parseAttendancePaste(value, data.schools));
+    const problems = attendanceIssues(rows, data, week).map(
+      (issue) => issue.message,
     );
+    if (!rows.length) problems.push("Cần ít nhất một dòng sĩ số.");
+    value.split(/\r?\n/).forEach((line, index) => {
+      if (line.trim() && line.split("\t").length !== 4)
+        problems.push(
+          `Dòng ${index + 1}: cần đúng 4 cột, cách nhau bằng phím Tab.`,
+        );
+    });
+    if (problems.length) return { kind: "invalid", errors: problems } as const;
+    if (draftChanged && !replaceDraft)
+      return { kind: "confirm", count: rows.length } as const;
+    markEdit();
+    setPasteText("");
+    setAttendanceSource({ type: "BULK_PASTE", name: "Dán hàng loạt Atlas" });
+    setAttendanceRows(rows);
+    setOutcome(
+      `Đã dán ${rows.length} dòng cho cả tuần vào bản nháp. Chọn Xem thay đổi để rà soát trước khi lưu.`,
+    );
+    return { kind: "applied" } as const;
   };
   const importAttendanceWorkbook = async (file: File) => {
     if (!attendanceImportAllowed.current || !data) return;
@@ -598,27 +602,17 @@ export function usePlanningSources({
     try {
       const parsed = await parseAttendanceWorkbook(file, data.schools);
       if (!current()) return;
-      const invalid = parsed.rows.some(
-        (row) =>
-          !data.schools.some((school) => school.school_id === row.school_id) ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(row.service_date) ||
-          !Number.isFinite(Date.parse(row.service_date)) ||
-          new Date(row.service_date).toISOString().slice(0, 10) !==
-            row.service_date ||
-          row.service_date < week ||
-          row.service_date > data.week_end ||
-          !validCount(String(row.student_portions)) ||
-          !validCount(String(row.teacher_portions)),
-      );
-      if (parsed.errors.length || !parsed.rows.length || invalid) {
+      const rows = attendanceDraft(parsed.rows);
+      const issue = attendanceIssues(rows, data, week)[0];
+      if (parsed.errors.length || !parsed.rows.length || issue) {
         setOutcome(
-          `Không thể nhập: ${parsed.errors.join(" ") || "kiểm tra trường, ngày thuộc tuần đang chọn và số suất nguyên không âm; tệp phải có ít nhất một dòng dữ liệu."}`,
+          `Không thể nhập: ${parsed.errors.join(" ") || issue?.message || "Tệp phải có ít nhất một dòng dữ liệu."}`,
         );
         return;
       }
       markEdit();
       setAttendanceSource({ type: "XLSX", name: parsed.fileName });
-      setAttendanceRows(attendanceDraft(parsed.rows));
+      setAttendanceRows(rows);
       setOutcome(
         "Đã nhập dữ liệu XLSX cho cả tuần vào bản nháp. Chọn Xem thay đổi để rà soát trước khi Lưu.",
       );
@@ -1189,6 +1183,7 @@ export function usePlanningSources({
     pantryData,
     menuRows,
     attendanceRows,
+    attendanceErrors,
     pantryRows,
     // Retain saved School/date modes. Preview/Save use effectiveModes, whose
     // existing default for newly represented School/date rows is ADDITIVE.
@@ -1224,6 +1219,9 @@ export function usePlanningSources({
       setPending(null);
     },
     editAttendance,
+    pasteText,
+    pendingPaste,
+    setPasteText,
     pasteAttendance,
     importAttendanceWorkbook,
     addPantryRow,
