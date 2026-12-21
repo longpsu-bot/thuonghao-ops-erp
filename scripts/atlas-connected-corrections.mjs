@@ -224,7 +224,7 @@ export async function certifyConnectedCorrections({
       )?.school_name;
       assert(name);
       return [
-        `${name} ${row.service_date.split("-").reverse().join("/")} · Đổi`,
+        `${name} ${row.service_date.split("-").reverse().join("/")} · ${old ? "Đổi" : "Thêm"}`,
         `HS ${old?.student_portions ?? "—"} · GV ${old?.teacher_portions ?? "—"}`,
         `HS ${row.student_portions} · GV ${row.teacher_portions}`,
       ];
