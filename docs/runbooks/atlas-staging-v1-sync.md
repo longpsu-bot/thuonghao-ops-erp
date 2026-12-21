@@ -46,6 +46,9 @@ với từng phần.
 - Lịch sử Change Order lưu trạng thái và ngày hiệu lực gốc để tra cứu. Việc
   nhập lịch sử không kích hoạt quy tắc V1 trong công thức Atlas. [Hợp đồng lưu
   lịch sử](../api/recipe-change-order-history.md).
+- Khi nhập nguyên liệu và các dòng định lượng, Atlas chuẩn hóa đơn vị `Ly`
+  của V1 thành `Cốc`. Số lượng giữ nguyên. Trường `unit_alias_evidence` lưu
+  cả tên đơn vị gốc và tên đã chuẩn hóa.
 - Danh mục có mapping giữ nguyên định danh và nhận giá trị hiện tại của V1.
   Tên nhà cung cấp chứa ghi chú vẫn được lưu nguyên nghĩa nguồn. Ưu tiên
   cung ứng được cập nhật trong cùng giao dịch, quan hệ vắng ở V1 được ngừng
