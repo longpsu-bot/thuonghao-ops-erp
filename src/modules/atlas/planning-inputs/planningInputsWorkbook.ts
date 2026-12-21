@@ -154,7 +154,10 @@ function unresolved(kind: string, value: string) {
 }
 
 function explicitNumber(value: string) {
-  return value.trim() === "" ? Number.NaN : Number(value);
+  const digits = value.trim();
+  return /^\d+$/.test(digits) && Number.isSafeInteger(Number(digits))
+    ? Number(digits)
+    : Number.NaN;
 }
 
 export type MenuMatrixSource = {

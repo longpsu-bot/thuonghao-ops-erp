@@ -1293,20 +1293,108 @@ describe("Planning sources Chakra workbench", () => {
       ),
     );
   });
-  it("uses a compact bulk paste disclosure and keeps invalid rows visible", async () => {
+  it("rejects duplicate aliases, preserves the pasted text and distinguishes zero, omissions and additions", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("tab", { name: "Sĩ số" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Dán hàng loạt" }),
+    );
+    const paste = screen.getByRole("textbox", { name: "Dữ liệu dán" });
+    const apply = screen.getByRole("button", { name: "Dùng dữ liệu dán" });
+    const text =
+      "TH001\t2026-09-07\t0\t12\n\nTrường Nguyễn Du\t07/09/2026\t111\t12";
+    fireEvent.change(paste, { target: { value: text } });
+    fireEvent.click(apply);
+    expect(screen.getByText(/Dòng 1 và 3 trùng.*Nguyễn Du/)).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "Học sinh Trường Nguyễn Du" }),
+    ).toHaveValue("100");
+    fireEvent.click(screen.getByRole("tab", { name: "Hàng đặt riêng" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Tiếp tục chỉnh sửa" }),
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(paste).toBeVisible();
+    expect(paste).toHaveValue(text);
+    fireEvent.change(paste, {
+      target: { value: text.replace("07/09/2026", "08/09/2026") },
+    });
+    fireEvent.click(apply);
+    fireEvent.click(screen.getByRole("button", { name: "Xem thay đổi" }));
+    expect(
+      await screen.findByText("Thêm 1 dòng · Đổi 1 dòng · Bỏ 32 dòng"),
+    ).toBeVisible();
+    const table = within(
+      screen.getByRole("table", { name: "So sánh thay đổi" }),
+    );
+    expect(table.getByText("HS 0 · GV 12")).toBeVisible();
+    expect(table.getByText("08/09/2026 · Thêm")).toBeVisible();
+    expect(table.getAllByText("Bỏ dòng")).toHaveLength(32);
+  });
+  it("retains unsaved rows on invalid paste and requires explicit replacement on valid paste", async () => {
     await show();
     fireEvent.click(screen.getByRole("tab", { name: "Sĩ số" }));
     expect(
       screen.queryByRole("textbox", { name: "Dữ liệu dán" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Dán hàng loạt" }),
-    );
+    const student = await screen.findByRole("textbox", {
+      name: "Học sinh Trường Nguyễn Du",
+    });
+    fireEvent.change(student, { target: { value: "555" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dán hàng loạt" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Dữ liệu dán" }), {
       target: { value: "Unknown\t2026-09-07\tx\t0" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Dùng dữ liệu dán" }));
     expect(screen.getByText(/chưa nhận diện được trường/)).toBeVisible();
+    const paste = screen.getByRole("textbox", { name: "Dữ liệu dán" });
+    expect(paste).toHaveFocus();
+    expect(paste).toHaveValue("Unknown\t2026-09-07\tx\t0");
+    expect(student).toHaveValue("555");
+    expect(
+      screen.getByRole("textbox", { name: "Học sinh Trường Lê Lợi" }),
+    ).toBeVisible();
+    fireEvent.change(paste, { target: { value: "TH001\t2026-09-07\t0\t12" } });
+    const usePaste = () =>
+      fireEvent.click(screen.getByRole("button", { name: "Dùng dữ liệu dán" }));
+    usePaste();
+    fireEvent.click(screen.getByRole("button", { name: "Giữ bản nháp" }));
+    expect(student).toHaveValue("555");
+    usePaste();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Thay bản nháp cả tuần" }),
+    );
+    expect(student).toHaveValue("0");
+    expect(
+      screen.queryByRole("textbox", { name: "Học sinh Trường Lê Lợi" }),
+    ).toBeNull();
+  });
+  it("reveals a filtered invalid count, links the error and restores review after correction", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("tab", { name: "Sĩ số" }));
+    const teacher = await screen.findByRole("textbox", {
+      name: "Giáo viên Trường Nguyễn Du",
+    });
+    fireEvent.change(teacher, { target: { value: "x" } });
+    expect(teacher).toHaveAccessibleDescription(
+      /Trường Nguyễn Du · 07\/09\/2026 · Giáo viên/,
+    );
+    fireEvent.change(screen.getByLabelText("Tìm trong công việc"), {
+      target: { value: "le loi" },
+    });
+    expect(teacher).not.toBeInTheDocument();
+    const review = screen.getByRole("button", { name: "Xem thay đổi" });
+    expect(review).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Đến ô cần sửa" }));
+    const shown = await screen.findByRole("textbox", {
+      name: "Giáo viên Trường Nguyễn Du",
+    });
+    await waitFor(() => expect(shown).toHaveFocus());
+    expect(shown).toHaveValue("x");
+    fireEvent.change(shown, { target: { value: "0" } });
+    expect(review).toBeEnabled();
+    expect(shown).not.toHaveAttribute("aria-describedby");
   });
   it("B1 displays actual persisted source sections and one creation category selector", async () => {
     const fixture = createPlanningStoryFixture("pantry_review");

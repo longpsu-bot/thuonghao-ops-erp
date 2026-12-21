@@ -63,6 +63,12 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
   const reviewReady =
     c.candidate && c.canEdit && !c.syncing && c.errors.length === 0;
   const fitMenu = props.ownerJob === "menu";
+  const fitAttendance = props.ownerJob === "attendance" && !reviewOpen;
+  const fitHeight = fitMenu
+    ? "full"
+    : fitAttendance
+      ? { lg: "full" as const }
+      : undefined;
   const weeklyPantry = c.job === "pantry" && c.weeklyRulesOpen;
   useAtlasWorkbenchStatus(props.onWorkspaceStatus, {
     unsaved: c.dirty,
@@ -128,16 +134,25 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
           : "minmax(0, 1fr)",
       }}
       alignItems="stretch"
-      flex={fitMenu ? "1" : undefined}
+      flex={fitMenu ? "1" : fitAttendance ? { lg: "1" } : undefined}
       minH="var(--atlas-layout-zero, 0)"
-      templateRows={fitMenu ? "minmax(0, 1fr)" : undefined}
+      templateRows={
+        fitMenu
+          ? "minmax(0, 1fr)"
+          : fitAttendance
+            ? { lg: "minmax(0, 1fr)" }
+            : undefined
+      }
     >
       <Box
         minW="var(--atlas-layout-zero, 0)"
         display={
           fitMenu
             ? "flex"
-            : { base: reviewOpen ? "none" : "block", lg: "block" }
+            : {
+                base: reviewOpen ? "none" : "block",
+                lg: fitAttendance ? "flex" : "block",
+              }
         }
         flexDirection="column"
       >
@@ -151,6 +166,8 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
         ) : c.job === "attendance" ? (
           <PlanningAttendanceStage
             c={c}
+            clearSearch={() => setSearch("")}
+            fitDesktop={fitAttendance}
             visibleSchoolIds={visibleSchoolIds}
             onExportTemplate={props.onExportAttendanceTemplate}
           />
@@ -163,7 +180,14 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
         )}
         {(!fitMenu || c.dirty) && (
           <Flex
-            p="md"
+            display={
+              fitAttendance && !c.candidate && !c.dirty
+                ? { base: "flex", lg: "none" }
+                : "flex"
+            }
+            flexShrink="0"
+            px="md"
+            py={fitAttendance ? { base: "md", lg: "xs" } : "md"}
             justify="space-between"
             align="center"
             gap="sm"
@@ -194,7 +218,7 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
   return (
     <Box
       as="section"
-      h={fitMenu ? "full" : undefined}
+      h={fitHeight}
       aria-label={label}
       bg="bg.workbench"
       borderRadius="workbench"
@@ -203,7 +227,7 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
       minW="var(--atlas-layout-zero, 0)"
     >
       <Grid
-        h={fitMenu ? "full" : undefined}
+        h={fitHeight}
         templateColumns="minmax(0, 1fr)"
         templateRows="auto minmax(0, 1fr)"
       >
@@ -223,9 +247,13 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
         />
         <Box minW="var(--atlas-layout-zero, 0)" bg="bg.workbench">
           <Tabs.Root
-            h={fitMenu ? "full" : undefined}
+            h={fitHeight}
             _horizontal={
-              fitMenu ? { display: "flex", flexDirection: "column" } : undefined
+              fitMenu
+                ? { display: "flex", flexDirection: "column" }
+                : fitAttendance
+                  ? { display: { lg: "flex" }, flexDirection: "column" }
+                  : undefined
             }
             value={c.job}
             onValueChange={(d) => c.transition({ job: d.value })}
@@ -255,7 +283,8 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
               aria-label="Phạm vi nguồn lập nhu cầu"
               bg="bg.toolbar"
               px={{ base: "sm", md: "md" }}
-              py={{ base: "sm", md: "var(--atlas-workbar-y, 12px)" }}
+              py={{ base: "sm", md: "var(--atlas-workbar-y, 12px)", lg: "xs" }}
+              flexShrink="0"
               gap="sm"
               borderBottomWidth="var(--atlas-layout-edge, 1px)"
               borderColor="border.default"
@@ -265,7 +294,7 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
                 lg:
                   weeklyPantry || c.job === "menu"
                     ? "repeat(3, minmax(0, 1fr)) auto"
-                    : "minmax(170px, 1fr) minmax(150px, 0.8fr) minmax(190px, 1.2fr) minmax(150px, 1fr) auto",
+                    : "minmax(256px, 1fr) minmax(150px, 0.8fr) minmax(190px, 1.2fr) minmax(150px, 1fr) auto",
               }}
             >
               <Box
@@ -442,17 +471,6 @@ export function PlanningSourcesWorkbench(props: PlanningSourcesProps) {
                     : "Tải lại để xác nhận"}
               </Button>
             )}
-            {(c.job === "attendance" ? c.errors : []).map((error, i) => (
-              <Text
-                role="alert"
-                key={i}
-                px="sm"
-                color="status.danger"
-                textStyle="helper"
-              >
-                {error}
-              </Text>
-            ))}
             {props.ownerJob ? (
               sourceContent
             ) : (

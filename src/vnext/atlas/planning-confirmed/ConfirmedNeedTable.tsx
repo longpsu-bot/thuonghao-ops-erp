@@ -38,12 +38,14 @@ import {
 } from "./confirmedNeedDraft";
 import { parseExactQuantity } from "../procurement/procurementExactQuantity";
 export function ConfirmedNeedTable({
+  inputPrefix,
   lines,
   drafts,
   errors,
   editable,
   onEdit,
 }: {
+  inputPrefix: string;
   lines: ConfirmedNeedLine[];
   drafts: Record<string, ConfirmedNeedDraftLine>;
   errors: Record<string, ConfirmedNeedDraftError>;
@@ -457,6 +459,7 @@ export function ConfirmedNeedTable({
                     alignItems="center"
                   >
                     <Input
+                      id={`${inputPrefix}-${line.confirmed_need_line_id}`}
                       aria-label={`Số lượng xác nhận ${line.ingredient.name}`}
                       inputMode="decimal"
                       textAlign="end"

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AtlasVNextProvider } from "./AtlasVNextProvider";
 import { AtlasVNextShell } from "./AtlasVNextShell";
 import { atlasWorkbenches } from "./AtlasWorkbenchRegistry";
-import shellSource from "./AtlasVNextShell.tsx?raw";
+import tabsSource from "./AtlasDesktopTabs.tsx?raw";
 
 function viewport(desktop: boolean) {
   vi.stubGlobal(
@@ -114,7 +114,7 @@ it("gives inactive workspaces resting boundaries and the active workspace a dist
   const inactiveSurface = surface(inactive);
   // JSDOM drops a var() border shorthand when the bottom edge is overridden.
   // Keep its declared resting width pinned alongside the rendered surface checks.
-  expect(shellSource).toMatch(
+  expect(tabsSource).toMatch(
     /_before=\{\{[^}]*borderWidth: "var\(--atlas-layout-edge, 1px\)"/,
   );
   expect(activeSurface.borderColor).toBe("var(--atlas-colors-border-strong)");

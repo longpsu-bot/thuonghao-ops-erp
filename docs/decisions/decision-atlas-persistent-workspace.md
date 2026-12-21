@@ -20,6 +20,12 @@ This label amendment changes no navigation, ownership or business contract.
 
 ## Context and authority
 
+**Desktop presentation amendment — 16 December 2026.** The desktop review
+adds the visible **Chức năng** label next to the far-left List icon from
+64rem up. This supersedes the earlier icon-only treatment on desktop.
+The trigger name, keyboard behavior, narrow selector, registry and ownership
+of open drafts remain unchanged.
+
 Atlas operators move among Need, supplier allocation, Recipes and School PXK while retaining local drafts, scope and selected detail. The current `AtlasVNextApp.tsx` conditionally mounts one module through `AtlasPageTransition`; navigation and voluntary sign-out invoke the active `AtlasModuleExitHandle`. Its shared service date seeds the next mounted operational module. `AtlasVNextShell.tsx` exposes seven destinations through a rail/drawer. This is the existing v1 implementation, not evidence that persistent workspace behavior is already shipped.
 
 Draft [PR #349](https://github.com/longpsu-bot/thuonghao-ops-erp/pull/349) at `e4b968989702540af94f25b996b570de796e489b` demonstrates retained panels and D's combination of C density and B finish. Its four prototype tests and local screenshot evidence establish a design hypothesis, not production/Auth/portal certification. Keep the PR draft/unmerged and copy no prototype implementation into production.

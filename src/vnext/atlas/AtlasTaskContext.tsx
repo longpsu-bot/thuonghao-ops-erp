@@ -36,7 +36,12 @@ export function AtlasTaskContext({
       w="full"
       minH="var(--atlas-task-context-min-height, 56px)"
       px={{ base: "sm", lg: "md" }}
-      py="sm"
+      py={{ base: "sm", lg: "xs" }}
+      css={{
+        "@media(min-width:64rem)": {
+          "--atlas-task-context-min-height": "var(--atlas-sizes-control)",
+        },
+      }}
     >
       <Flex
         minH="full"

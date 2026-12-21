@@ -139,6 +139,8 @@ describe("Attendance XLSX operator import", () => {
     ["wrong week", ["TH001", "2027-01-01", 1, 2]],
     ["blank count", ["TH001", reviewWeek, "", 2]],
     ["negative count", ["TH001", reviewWeek, -1, 2]],
+    ["exponent", ["TH001", reviewWeek, "1e3", 2]],
+    ["hexadecimal", ["TH001", reviewWeek, 1, "0x10"]],
     ["invalid date", ["TH001", "2026-09-99", 1, 2]],
   ])("rejects %s without replacing working rows", async (_, row) => {
     const { result } = await setup();
@@ -147,6 +149,16 @@ describe("Attendance XLSX operator import", () => {
     await act(() => result.current.importAttendanceWorkbook(file()));
     expect(result.current.attendanceRows).toEqual(original);
     expect(result.current.outcome).toMatch(/Không thể nhập/);
+  });
+  it("rejects duplicate school dates with the original sheet row numbers", async () => {
+    const { result } = await setup();
+    const original = result.current.attendanceRows;
+    const sheets = workbook();
+    sheets[0].data.push(["TH001", "07/09/2026", 1, 2]);
+    reader.mockResolvedValue(sheets);
+    await act(() => result.current.importAttendanceWorkbook(file()));
+    expect(result.current.attendanceRows).toBe(original);
+    expect(result.current.outcome).toContain("Dòng 2 và 3 trùng");
   });
   it.each([
     "empty",

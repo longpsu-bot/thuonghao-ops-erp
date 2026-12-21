@@ -94,9 +94,12 @@ export function useConfirmedNeedDraft(
     );
   });
   const visibleIds = new Set(visibleLines.map((l) => l.confirmed_need_line_id));
-  const hiddenDirtyCount = changedLines.filter(
+  const hiddenChanges = changedLines.filter(
     (l) => !visibleIds.has(l.confirmed_need_line_id),
-  ).length;
+  );
+  const hiddenQuantityErrors = hiddenChanges.filter(
+    (l) => errors[l.confirmed_need_line_id]?.field === "quantity",
+  );
   return {
     drafts,
     setDrafts,
@@ -112,6 +115,7 @@ export function useConfirmedNeedDraft(
     errors,
     schools,
     visibleLines,
-    hiddenDirtyCount,
+    hiddenDirtyCount: hiddenChanges.length,
+    hiddenQuantityErrors,
   };
 }
