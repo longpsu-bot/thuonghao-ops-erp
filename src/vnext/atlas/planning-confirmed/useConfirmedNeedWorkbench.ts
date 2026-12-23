@@ -148,7 +148,9 @@ export function useConfirmedNeedWorkbench({
   const correctionMode = correctionDraft?.context === correctionContext;
   const correctionReason = correctionMode ? correctionDraft.reason : "";
   const correctionRead = confirmedNeedCorrectionFromWorkbench(workbench);
-  const [operation, setOperation] = useState<AtlasOperation>({
+  const [operation, setOperation] = useState<
+    AtlasOperation & { generationBlocked?: boolean }
+  >({
     status: "IDLE",
   });
   const [busy, setBusy] = useState(true);
@@ -535,6 +537,7 @@ export function useConfirmedNeedWorkbench({
     !lock &&
     Boolean(onContinueAllocation);
   const canGenerate = Boolean(
+    !operation.generationBlocked &&
     !freshness.stale &&
     !rangeError &&
     authSubject &&
@@ -599,6 +602,10 @@ export function useConfirmedNeedWorkbench({
           : {
               status: "FAILED",
               message,
+              generationBlocked:
+                r.kind === "backend_error" &&
+                r.error.error_code === "NEED_GENERATION_HAS_BLOCKERS" &&
+                !r.error.retryable,
               failureKind:
                 r.kind === "backend_error" && r.error.retryable === true
                   ? "retryable"

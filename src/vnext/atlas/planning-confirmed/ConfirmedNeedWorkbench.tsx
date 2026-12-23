@@ -390,7 +390,18 @@ export function ConfirmedNeedWorkbench(props: ConfirmedNeedWorkbenchProps) {
             </Text>
           ) : !c.workbench ? (
             <Box p="md">
-              <Text>{preflightMessage(c.preflight)}</Text>
+              {c.operation.status === "IDLE" &&
+                !c.lock &&
+                !c.readError &&
+                !c.stale && <Text>{preflightMessage(c.preflight)}</Text>}
+              {c.operation.generationBlocked && !c.lock && (
+                <Button
+                  disabled={Boolean(c.rangeError)}
+                  onClick={c.requestRefresh}
+                >
+                  Tải lại dữ liệu hiện tại
+                </Button>
+              )}
               {(c.canGenerate || c.operation.status === "RUNNING") && (
                 <Button
                   mt="sm"
