@@ -92,7 +92,7 @@ export function preflightMessage(p: PlanningInputPreflightData | null) {
     );
   if (p.downstream_currentness === "OUTDATED")
     return "Dữ liệu nguồn đã thay đổi sau lần tính gần nhất.";
-  return "Dữ liệu đã sẵn sàng.";
+  return "Đã kiểm tra dữ liệu đầu vào. Hệ thống sẽ kiểm tra công thức khi tạo nhu cầu.";
 }
 
 // Presentation mapping only; returned backend issue evidence is kept intact.

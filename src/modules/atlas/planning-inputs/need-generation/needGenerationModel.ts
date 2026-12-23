@@ -265,6 +265,14 @@ export function needGenerationResultMessage(result: AtlasRpcResult) {
     return "Ứng dụng không thể thực hiện yêu cầu tạo nhu cầu này.";
   const clockSkewMessage = planningClockSkewMessage(result);
   if (clockSkewMessage) return clockSkewMessage;
+  if (
+    result.error.error_code === "NEED_GENERATION_HAS_BLOCKERS" &&
+    result.error.blocking_references?.some(
+      (reference) =>
+        record(reference)?.issue_code === "MISSING_ELIGIBLE_RECIPE",
+    )
+  )
+    return "Có món trong thực đơn chưa có công thức áp dụng cho cấp học của trường. Hãy nhờ người phụ trách kiểm tra công thức, sau đó tải lại dữ liệu.";
   const messages: Record<string, string> = {
     MISSING_PLANNING_QUANTITY_POLICY:
       "Chưa có quy tắc số lượng cho một số đơn vị tính trong ngày đã chọn. Hãy liên hệ quản trị viên để bổ sung.",
@@ -282,7 +290,7 @@ export function needGenerationResultMessage(result: AtlasRpcResult) {
       "Dữ liệu nguồn đã thay đổi. Hãy làm mới trước khi tiếp tục.",
     NEED_GENERATION_RUN_ALREADY_ACTIVE: "Kỳ này đã có nhu cầu đang được xử lý.",
     NEED_GENERATION_HAS_BLOCKERS:
-      "Nhu cầu hiện tại còn nội dung cần xử lý trước khi tiếp tục.",
+      "Cần kiểm tra lại dữ liệu nguồn của ngày đã chọn. Sau khi xử lý, hãy tải lại dữ liệu.",
     DOWNSTREAM_CORRECTION_REQUIRED:
       "Nhu cầu đã được chuyển sang lên đơn và cần quy trình điều chỉnh riêng.",
     RETRYABLE_CONCURRENCY_FAILURE:

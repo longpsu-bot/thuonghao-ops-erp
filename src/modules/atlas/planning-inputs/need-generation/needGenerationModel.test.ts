@@ -133,6 +133,34 @@ describe("RMVP-04 authoritative model", () => {
     expect(needGenerationResultAllowsExactRetry(result)).toBe(false);
   });
 
+  it("uses only typed issue evidence to explain a missing recipe", () => {
+    const error = {
+      success: false as const,
+      error_code: "NEED_GENERATION_HAS_BLOCKERS",
+      safe_message: "MISSING_ELIGIBLE_RECIPE",
+      blocking_references: [
+        null,
+        "MISSING_ELIGIBLE_RECIPE",
+        { issue_code: "OTHER" },
+      ],
+    };
+    expect(
+      needGenerationResultMessage({ kind: "backend_error", error }),
+    ).not.toMatch(/công thức/);
+    expect(
+      needGenerationResultMessage({
+        kind: "backend_error",
+        error: {
+          ...error,
+          blocking_references: [
+            ...error.blocking_references,
+            { issue_code: "MISSING_ELIGIBLE_RECIPE" },
+          ],
+        },
+      }),
+    ).toMatch(/công thức áp dụng cho cấp học/);
+  });
+
   it("uses business-language generation messages without implementation jargon", () => {
     const backend = (
       errorCode: string,

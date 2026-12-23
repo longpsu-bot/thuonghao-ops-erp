@@ -1030,6 +1030,49 @@ describe("Confirmed Need Chakra operator surface", () => {
       expect(screen.queryByText("Mở xác nhận")).not.toBeInTheDocument();
     },
   );
+  it.each([
+    ["not_generated", "Tạo nhu cầu"],
+    ["outdated", "Cập nhật nhu cầu"],
+  ] as const)(
+    "explains a missing recipe and rechecks without resubmitting from %s",
+    async (scenario, label) => {
+      const { f } = show(scenario, {}, (fixture) => {
+        vi.spyOn(fixture.needGenerationApi, "execute").mockResolvedValueOnce({
+          kind: "backend_error",
+          error: {
+            success: false,
+            error_code: "NEED_GENERATION_HAS_BLOCKERS",
+            safe_message:
+              "Resolve blocking issues through corrected source evidence before validation.",
+            write_certainty: "NO_COMMITTED_CHANGE",
+            retryable: false,
+            blocking_references: [
+              {
+                issue_code: "MISSING_ELIGIBLE_RECIPE",
+                need_generation_issue_id: "private-reference",
+              },
+            ],
+          },
+        });
+      });
+      fireEvent.click(await screen.findByRole("button", { name: label }));
+      expect(
+        await screen.findByText(/chưa có công thức áp dụng/i),
+      ).toBeVisible();
+      expect(
+        screen.queryByText(
+          /Dữ liệu đã sẵn sàng|Đã kiểm tra dữ liệu đầu vào|Dữ liệu nguồn đã thay đổi|private-reference|MISSING_ELIGIBLE_RECIPE|Resolve blocking/,
+        ),
+      ).toBeNull();
+      expect(screen.queryByRole("button", { name: label })).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Tải lại dữ liệu hiện tại" }),
+      );
+      expect(await screen.findByRole("button", { name: label })).toBeEnabled();
+      expect(screen.queryByText(/chưa có công thức áp dụng/i)).toBeNull();
+      expect(f.needGenerationApi.execute).toHaveBeenCalledTimes(1);
+    },
+  );
   it("has one h1, quiet summary, semantic table and no technical identifiers", async () => {
     show();
     await quantity();
